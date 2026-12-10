@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+.feishu-project-id
+
+.feishu-center.json

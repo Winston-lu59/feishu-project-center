@@ -1,0 +1,72 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>飞书项目管理中心 · 交互原型</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f1;color:#23362f;font:15px/1.6 system-ui,sans-serif}header{background:#193e35;color:white;padding:17px 6%;display:flex;align-items:center;justify-content:space-between}main{max-width:1150px;margin:45px auto;padding:0 24px}h1{font-size:clamp(32px,5vw,54px);letter-spacing:-.05em;margin:0}h2{margin:0}p,small{color:#596c62}header small{color:#c5d7c9}.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:8px;margin:28px 0}.stats button{text-align:left;padding:15px;background:white}.stats b{display:block;font-size:29px}.stats .active,.primary{background:#245443;color:white}button,select,input,textarea{font:inherit;border:1px solid #cdd6cd;border-radius:8px;padding:7px 12px;background:white;color:inherit}button{cursor:pointer}button:hover{border-color:#4e8565}article,dialog{background:white;border:1px solid #d7ded5;border-radius:14px;padding:20px}article{margin:10px 0}article h3{margin:0}article p{margin:6px 0}.tag{background:#ebf1df;padding:2px 8px;border-radius:5px;font-size:13px}dialog{width:min(520px,94vw);max-height:88vh;color:inherit}dialog::backdrop{background:#122e2566}label{display:block;margin:12px 0}label>*{display:block;width:100%}textarea{min-height:84px}form button{margin-right:6px}#msg{color:#305d41;min-height:24px}hr{border:0;border-top:1px solid #ddd}
+
+body{background:#f7f8fa;color:#1f2329}
+header{background:white;color:#263449;border-bottom:1px solid #dee0e3}
+header small,p,small{color:#646a73}
+h1{font-size:36px}h2{font-size:22px}
+.stats .active,.primary{background:#245bdb;color:white}
+button,select,input,textarea,article,dialog{border-color:#dee0e3}
+button:hover,button:focus-visible{border-color:#3370ff}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,275px),1fr));gap:16px;margin-top:16px}
+.project-card{display:flex;flex-direction:column;justify-content:space-between;gap:24px;margin:0;border-radius:10px;overflow-wrap:anywhere}
+.project-card h3{font-size:20px;margin:12px 0 4px}
+.project-card p{margin-bottom:16px}
+.project-card>div:last-child{border-top:1px solid #eff0f1;padding-top:12px;display:flex;justify-content:space-between;gap:6px}
+.tag{color:#245b9c;background:#eaf2ff}
+</style><header><strong>◈　飞书项目管理中心</strong><small>个人工作区 · 本地原型</small></header><main><div class="row"><div><h1>项目总览</h1><p>查看当前进展，决定今天推进哪个项目。</p></div><button class="primary" id="fork">＋　模拟 /fork</button></div><div class="stats" id="stats"></div><div class="row"><h2>项目卡片</h2><select id="filter" aria-label="筛选优先级"></select></div><div id="list"></div><p id="msg" role="status"></p></main><dialog id="box"></dialog>
+<script>
+const states=['待完善','待做','进行中','待复盘','已完成','已搁置'],levels=['紧急','一般','不急'],key='feishu-review-v1';
+const seed=[['项目管理中心','进行中','高','评审首页与灵感录入流程',true],['周报助手','待做','高','整理一份周报样本'],['阅读笔记中心','待完善','未定','梳理想要保存的笔记类型'],['素材归档工具','待做','中','确定文件分类'],['命令速查手册','已完成','低','首版已整理']];
+const descriptions=['集中管理 Codex 项目与迭代需求。','汇总每周工作并生成周报。','收集阅读笔记与摘录。','整理项目素材与附件。','检索常用命令及使用示例。'];
+let projects=seed.map(([name,state,level,next,pin],id)=>({id,name,state,level,desc:descriptions[id],tasks:[]})),scope='全部';
+try{projects=JSON.parse(localStorage.getItem(key))||projects}catch{}
+for (const p of projects) {
+  p.level=({'高':'紧急','中':'一般','低':'不急','未定':''})[p.level] ?? p.level;
+  p.desc ||= descriptions[p.id] || '';
+  delete p.pin;
+  delete p.next;
+  p.tasks=p.tasks.map(t=>({desc:[t.name,t.desc].filter(Boolean).join('：'),state:['已上线','已完成'].includes(t.state)?'已上线':'待完成'}));
+}
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),opts=(a,v)=>a.map(x=>'<option '+(x===v?'selected':'')+'>'+esc(x)+'</option>').join('');
+function save(note){try{localStorage.setItem(key,JSON.stringify(projects));$('msg').textContent=note}catch{$('msg').textContent='当前浏览器无法保存，修改仅在本次页面有效。'}render()}
+$('filter').innerHTML=opts(['所有优先级',...levels]);$('filter').onchange=render;
+function render(){const all=['全部',...states];$('stats').innerHTML=all.map((s,i)=>'<button data-s="'+i+'" class="'+(scope===s?'active':'')+'">'+s+'<b>'+projects.filter(p=>i===0||p.state===s).length+'</b></button>').join('');
+const order=['进行中','待做','待完善','已搁置','已完成'];$('list').innerHTML=projects.filter(p=>(scope==='全部'||scope===p.state)&&($('filter').selectedIndex===0||p.level===$('filter').value)).sort((a,b)=>order.indexOf(a.state)-order.indexOf(b.state)||[...levels,''].indexOf(a.level)-[...levels,''].indexOf(b.level)).map(p=>'<article class="project-card"><div><small>'+esc(p.state)+' · 优先级 '+esc(p.level||'未填写')+'</small><h3>'+esc(p.name)+'</h3><p>'+esc(p.desc||'待补充项目描述')+'</p><span class="tag">'+p.tasks.length+' 条迭代需求</span></div><div><button data-open="'+p.id+'">项目详情 →</button></div></article>').join('')||'<article>当前筛选下没有项目。</article>'}
+$('stats').onclick=e=>{const b=e.target.closest('button');if(b){scope=['全部',...states][b.dataset.s];render()}};
+$('list').onclick=e=>{const d=e.target.dataset;if(d.open)detail(projects.find(p=>p.id==d.open))};
+function modal(title,body,submit){const box=$('box');box.innerHTML='<form><h2>'+title+'</h2>'+body+'<hr><button class="primary">保存</button><button type="button" id="close">关闭</button></form>';if(!box.open)box.showModal();$('close').onclick=()=>box.close();box.querySelector('form').onsubmit=e=>{e.preventDefault();submit()}}
+function select(id,label,a,v){return '<label>'+label+'<select id="'+id+'">'+opts(a,v)+'</select></label>'}
+const taskStates=['待完成','已上线'];
+function detail(p){
+  const tasks=p.tasks.map((t,i)=>'<label>需求描述<textarea required id="desc'+i+'">'+esc(t.desc)+'</textarea></label>'+select('task'+i,'需求状态',taskStates,t.state)).join('');
+  modal(esc(p.name),select('state','项目状态',states,p.state)+select('level','优先级',['',...levels],p.level)+'<label>项目描述<textarea id="desc">'+esc(p.desc)+'</textarea></label><h3>迭代需求</h3>'+(tasks||'<p>暂无迭代需求</p>'),()=>{
+    Object.assign(p,{state:$('state').value,level:$('level').value,desc:$('desc').value});
+    p.tasks.forEach((t,i)=>Object.assign(t,{desc:$('desc'+i).value,state:$('task'+i).value}));
+    $('box').close();save('项目已更新');
+  });
+}
+$('fork').onclick=()=>{
+  const projectFields='<label>项目名称<input required id="name"></label>'+select('level','优先级',levels,'不急')+select('state','项目状态',states,'待完善');
+  const taskFields='<label>所属项目<select id="pid">'+projects.map(p=>'<option value="'+p.id+'">'+esc(p.name)+'</option>').join('')+'</select></label>'+select('taskState','需求状态',taskStates,'待完成');
+  modal('模拟 /fork',select('kind','灵感归属',['当前项目的迭代需求','独立新项目'])+'<div id="fields"></div><label><span id="caption"></span><textarea required id="desc"></textarea></label>',()=>{
+    let p;
+    if($('kind').selectedIndex){
+      p={id:Date.now(),name:$('name').value,desc:$('desc').value,state:$('state').value,level:$('level').value,tasks:[]};
+      projects.push(p);
+    }else{
+      p=projects.find(p=>p.id==$('pid').value);
+      p.tasks.push({desc:$('desc').value,state:$('taskState').value});
+    }
+    save('已保存至「'+p.name+'」');detail(p);
+  });
+  $('kind').onchange=()=>{
+    const fresh=$('kind').selectedIndex===1;
+    $('fields').innerHTML=fresh?projectFields:taskFields;
+    $('caption').textContent=fresh?'项目描述':'需求描述';
+  };
+  $('kind').onchange();
+};
+render();
+</script></html>
